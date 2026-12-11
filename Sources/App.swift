@@ -17,6 +17,18 @@ enum Main {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // burnnotes:// links (from Claude's MCP server, scripts or Shortcuts).
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass),
+                                                     andEventID: AEEventID(kAEGetURL))
+    }
+
+    @objc func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let text = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let url = URL(string: text) else { return }
+        MainActor.assumeIsolated { Desk.shared.open(url) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
         MainActor.assumeIsolated { Desk.shared.start() }
@@ -171,7 +183,58 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         notch?.setVisible(show)
     }
 
-    func newNote(title: String = "", fromNotch: Bool = false) {
+    // MARK: links
+
+    enum Link: Equatable {
+        case new(String, id: String?, due: Date?, from: String?)
+        case burn(String)
+        case show
+    }
+
+    /// burnnotes://new?text=…&due=<ISO 8601>&id=…&from=claude · burnnotes://burn?id=… · burnnotes://show
+    nonisolated static func parse(_ url: URL) -> Link? {
+        guard url.scheme == "burnnotes", let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        func value(_ name: String) -> String? { parts.queryItems?.first { $0.name == name }?.value }
+        switch url.host {
+        case "new":
+            guard let text = value("text")?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            let due = value("due").flatMap { ISO8601DateFormatter().date(from: $0) }
+            return .new(text, id: value("id"), due: due, from: value("from") == "claude" ? "claude" : nil)
+        case "burn":
+            return value("id").map { .burn($0) }
+        case "show":
+            return .show
+        default:
+            return nil
+        }
+    }
+
+    func open(_ url: URL) {
+        switch Self.parse(url) {
+        case .new(let text, let id, let due, let from):
+            let note = newNote(title: text, fromNotch: true, id: id, from: from)
+            if let due { store.setDue(note.id, dueAt: due, remindMinutes: 0) }
+        case .burn(let id):
+            // The note's own view plays the burn, then archives it.
+            if store.note(id) != nil { NotificationCenter.default.post(name: .burnNote, object: id) }
+        case .show:
+            showNotes()
+        case nil:
+            break
+        }
+    }
+
+    /// Opens a new Claude chat with the note as the prompt: the desktop app if it's installed, else claude.ai.
+    static func askClaude(about text: String) {
+        var parts = URLComponents(string: "https://claude.ai/new")!
+        parts.queryItems = [URLQueryItem(name: "q", value: "From my Burn Notes sticky: \(text)")]
+        guard let web = parts.url else { return }
+        let app = URL(string: web.absoluteString.replacingOccurrences(of: "https://", with: "claude://"))!
+        if NSWorkspace.shared.urlForApplication(toOpen: app) != nil { NSWorkspace.shared.open(app) } else { NSWorkspace.shared.open(web) }
+    }
+
+    @discardableResult
+    func newNote(title: String = "", fromNotch: Bool = false, id: String? = nil, from: String? = nil) -> Note {
         if fromNotch {
             // Lands below the notch, a little off-centre, so it looks dropped rather than placed.
             let point = notch?.dropPoint ?? CGPoint(x: NSScreen.main?.frame.midX ?? 600, y: NSScreen.main?.frame.maxY ?? 900)
@@ -179,12 +242,12 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             let x = point.x - size.width / 2 - Self.margin.leading + .random(in: -180...180)
             let y = point.y - 60 - size.height - Self.margin.bottom - .random(in: 0...120)
             dropNext = true
-            store.create(title: title, x: x, y: y)
-            return
+            return store.create(title: title, x: x, y: y, id: id, from: from)
         }
-        let note = store.create(title: title)
+        let note = store.create(title: title, id: id, from: from)
         NSApp.activate(ignoringOtherApps: true)
         windows[note.id]?.makeKeyAndOrderFront(nil)
+        return note
     }
 
     private var dropNext = false
@@ -429,4 +492,8 @@ struct IconButton: ButtonStyle {
                 .onHover { hover.on = $0 }
         }
     }
+}
+
+extension Notification.Name {
+    static let burnNote = Notification.Name("BurnNotes.burnNote")
 }

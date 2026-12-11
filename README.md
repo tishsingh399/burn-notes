@@ -67,6 +67,22 @@ The notch island borrows ideas from [PixelPerch](https://github.com/Rover1218/Pi
 
 `index.html` is the original single-file version. Double-click it to open it in a browser. Its reminders only fire while the tab is open.
 
+## Claude
+
+**Claude → your desktop.** `mcp/burn_notes_mcp.py` is a small MCP server (Python standard library only) with three tools: `list_notes`, `add_note` (with an optional due time) and `burn_note`. Ask Claude "put a note on my desktop to call the vet at 5" or "what's on my burn notes?", or have it burn a note when it finishes the work. Add it to Claude Code with:
+
+```bash
+claude mcp add --scope user burn-notes -- /usr/bin/python3 -I "$PWD/mcp/burn_notes_mcp.py"
+```
+
+**Your desktop → Claude.** Hover a note and press the sparkle to open a new Claude chat with that note as the prompt.
+
+Under the hood both go through `burnnotes://` links, which anything (Shortcuts, Raycast, a script) can use too:
+
+- `burnnotes://new?text=Buy%20milk&due=2026-12-12T09:00:00-08:00`
+- `burnnotes://burn?id=<note id>`
+- `burnnotes://show`
+
 ## Artwork
 
 The app icon, logo and banner are drawn in code from the app's own views (`Sources/Brand.swift`, `Sources/Art.swift`). To redraw them:

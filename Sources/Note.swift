@@ -43,6 +43,7 @@ struct NoteView: View {
             .padding(Desk.margin)
             .onHover { ui.hovering = $0 }
             .onAppear { if note.title.isEmpty { focused = true } }
+            .onReceive(NotificationCenter.default.publisher(for: .burnNote)) { if $0.object as? String == id { burn() } }
     }
 
     // MARK: burn
@@ -138,6 +139,11 @@ struct NoteView: View {
                     .accessibilityLabel("Done, burn this note")
                     .help("Done. Burn it")
                 Spacer(minLength: 0)
+                Button { Desk.askClaude(about: note.title) } label: { Image(systemName: "sparkle") }
+                    .buttonStyle(IconButton())
+                    .accessibilityLabel("Ask Claude about this note")
+                    .help("Ask Claude about this note")
+                    .disabled(note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 styleButton
                 dueButton
                 if note.dueAt != nil { remindMenu }

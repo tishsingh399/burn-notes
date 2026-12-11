@@ -17,6 +17,7 @@ struct Note: Codable, Identifiable, Equatable {
     var opacity: Double?
     var stickers: [Sticker]?
     var strokes: [Stroke]?
+    var from: String?         // "claude" when Claude wrote it
 
     var remindAt: Date? {
         guard let dueAt, let remindMinutes else { return nil }
@@ -95,8 +96,11 @@ final class Store: ObservableObject {
     }
 
     @discardableResult
-    func create(title: String = "", x: Double? = nil, y: Double? = nil) -> Note {
-        let note = Note(id: UUID().uuidString, title: String(title.prefix(500)), x: x, y: y)
+    func create(title: String = "", x: Double? = nil, y: Double? = nil, id: String? = nil, from: String? = nil) -> Note {
+        // A caller-chosen id (so Claude can refer to the note it made) must be short, plain and unused.
+        let usable = id.flatMap { $0.count <= 64 && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" } && note($0) == nil ? $0 : nil }
+        var note = Note(id: usable ?? UUID().uuidString, title: String(title.prefix(500)), x: x, y: y)
+        note.from = from
         notes.append(note)
         save()
         return note
@@ -200,6 +204,21 @@ enum Format {
 @MainActor
 enum SelfTest {
     static func run() {
+        // Links from Claude: a chosen id is used once, a bad or taken one falls back to a fresh id.
+        let linkStore = Store(url: FileManager.default.temporaryDirectory
+            .appendingPathComponent("bn-links-\(UUID().uuidString)/notes.json"), useReminders: false)
+        let fromClaude = linkStore.create(title: "hi", id: "abc-123", from: "claude")
+        precondition(fromClaude.id == "abc-123" && fromClaude.from == "claude", "Claude's note keeps its id and source")
+        precondition(linkStore.create(title: "again", id: "abc-123").id != "abc-123", "a taken id is not reused")
+        precondition(linkStore.create(title: "bad", id: "../../etc").id != "../../etc", "an unsafe id is not used")
+        precondition(Desk.parse(URL(string: "burnnotes://new?text=Buy%20milk&from=claude&id=x1")!) == .new("Buy milk", id: "x1", due: nil, from: "claude"),
+                     "new-note link parses")
+        precondition(Desk.parse(URL(string: "burnnotes://new?text=%20%20")!) == nil, "an empty note link is ignored")
+        precondition(Desk.parse(URL(string: "burnnotes://new?text=hi&from=evil")!) == .new("hi", id: nil, due: nil, from: nil),
+                     "only Claude can be named as the source")
+        precondition(Desk.parse(URL(string: "burnnotes://burn?id=x1")!) == .burn("x1"), "burn link parses")
+        precondition(Desk.parse(URL(string: "https://example.com/new?text=hi")!) == nil, "other schemes are ignored")
+
         // Flutter: no push from inside the paper or beyond reach; faster and closer pushes harder; it settles.
         precondition(FlutterState.impulse(distance: 0, vx: 10, lever: 1) == 0, "no flutter while over the note")
         precondition(FlutterState.impulse(distance: 45, vx: 10, lever: 1) == 0, "no flutter out of reach")
