@@ -19,6 +19,7 @@ final class NoteUI: ObservableObject {
 struct NoteView: View {
     let id: String
     let onBurned: () -> Void
+    @ObservedObject var flutter: FlutterState
 
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var settings: AppSettings
@@ -34,6 +35,7 @@ struct NoteView: View {
 
     var body: some View {
         burnable
+            .rotationEffect(.degrees(flutter.angle), anchor: .top)   // swings from its tape
             .rotationEffect(.degrees(springy && !ui.hovering ? tilt : 0))
             .scaleEffect(springy && ui.hovering && !ui.drawing ? 1.025 : 1)
             .animation(springy ? .spring(duration: 0.4, bounce: 0.5) : nil, value: ui.hovering)

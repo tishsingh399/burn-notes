@@ -200,6 +200,18 @@ enum Format {
 @MainActor
 enum SelfTest {
     static func run() {
+        // Flutter: no push from inside the paper or beyond reach; faster and closer pushes harder; it settles.
+        precondition(FlutterState.impulse(distance: 0, vx: 10, lever: 1) == 0, "no flutter while over the note")
+        precondition(FlutterState.impulse(distance: 45, vx: 10, lever: 1) == 0, "no flutter out of reach")
+        precondition(abs(FlutterState.impulse(distance: 5, vx: 10, lever: 1)) > abs(FlutterState.impulse(distance: 30, vx: 10, lever: 1)),
+                     "closer passes push harder")
+        precondition(FlutterState.impulse(distance: 5, vx: 50, lever: 1) == FlutterState.impulse(distance: 5, vx: 14, lever: 1),
+                     "cursor speed is clamped")
+        let swing = FlutterState()
+        swing.push(120)
+        for _ in 0..<720 { swing.step(1.0 / 120) }
+        precondition(swing.resting && swing.angle == 0, "a fluttered note settles back to rest")
+
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("burn-notes-test-\(UUID().uuidString)")
         let file = dir.appendingPathComponent("notes.json")
         defer { try? FileManager.default.removeItem(at: dir) }

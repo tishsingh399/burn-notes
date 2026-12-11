@@ -162,6 +162,10 @@ struct GeneralPane: View {
                             Toggle("", isOn: $settings.playful).toggleStyle(.switch).labelsHidden()
                             Text("Notes tilt and bounce on hover").foregroundStyle(Palette.inkSoft)
                         }
+                        SettingsRow("Flutter") {
+                            Toggle("", isOn: $settings.flutter).toggleStyle(.switch).labelsHidden()
+                            Text("Notes swing when your cursor whips past").foregroundStyle(Palette.inkSoft)
+                        }
                         SettingsRow("Notch island") {
                             Toggle("", isOn: $settings.showNotch).toggleStyle(.switch).labelsHidden()
                         }

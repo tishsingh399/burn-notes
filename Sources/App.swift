@@ -111,6 +111,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     func panel(_ id: String) -> NotePanel? { windows[id] }
 
     var dragging: String?
+    private let flutterer = Flutterer()
     private var peeking = false
 
     /// Brings every note in front of your windows. They sink back to the desktop when you click into another app.
@@ -142,6 +143,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             UserDefaults.standard.set(true, forKey: "welcomed")
         }
         HotKeys.register()
+        flutterer.start(papers: { [weak self] in
+            guard let self else { return [] }
+            let m = Self.margin
+            return self.windows.compactMap { id, w in
+                id == self.dragging ? nil : (id, CGRect(x: w.frame.minX + m.leading, y: w.frame.minY + m.bottom,
+                                                        width: w.frame.width - m.leading - m.trailing,
+                                                        height: w.frame.height - m.top - m.bottom))
+            }
+        }, enabled: { [weak self] in self?.settings.flutter ?? false })
         watchers.append(store.$notes.sink { [weak self] notes in self?.sync(notes) })
         watchers.append(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.endPeek() } })
@@ -184,6 +194,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         for (id, window) in windows where !ids.contains(id) {
             window.close()
             windows[id] = nil
+            flutterer.forget(id)
         }
         for note in notes {
             if let window = windows[note.id] {
@@ -220,7 +231,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
 
         let id = note.id
         let host = FirstMouseHostingView(rootView: AnyView(
-            NoteView(id: id, onBurned: { [weak self] in self?.store.burn(id) })
+            NoteView(id: id, onBurned: { [weak self] in self?.store.burn(id) }, flutter: flutterer.state(id))
                 .environmentObject(store)
                 .environmentObject(settings)
                 .preferredColorScheme(.light)

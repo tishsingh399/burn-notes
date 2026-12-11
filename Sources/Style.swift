@@ -226,6 +226,7 @@ final class AppSettings: ObservableObject {
     @Published var sizePreset: String { didSet { defaults.set(sizePreset, forKey: "sizePreset") } }
     @Published var opacity: Double { didSet { defaults.set(opacity, forKey: "opacity") } }
     @Published var playful: Bool { didSet { defaults.set(playful, forKey: "playful") } }
+    @Published var flutter: Bool { didSet { defaults.set(flutter, forKey: "flutter") } }
     @Published var showNotch: Bool { didSet { defaults.set(showNotch, forKey: "showNotch") } }
 
     init() {
@@ -235,6 +236,7 @@ final class AppSettings: ObservableObject {
         sizePreset = defaults.string(forKey: "sizePreset") ?? SizePreset.medium.rawValue
         opacity = defaults.object(forKey: "opacity") as? Double ?? 1
         playful = defaults.object(forKey: "playful") as? Bool ?? true
+        flutter = defaults.object(forKey: "flutter") as? Bool ?? true
         showNotch = defaults.object(forKey: "showNotch") as? Bool ?? true
     }
 
