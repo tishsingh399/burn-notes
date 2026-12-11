@@ -5,8 +5,11 @@ import UserNotifications
 @main
 enum Main {
     static func main() {
-        if CommandLine.arguments.contains("--selftest") {
+        let args = CommandLine.arguments
+        if args.contains("--selftest") {
             MainActor.assumeIsolated { SelfTest.run() }
+        } else if let i = args.firstIndex(of: "--render-art"), i + 1 < args.count {
+            MainActor.assumeIsolated { Art.render(to: URL(fileURLWithPath: args[i + 1])) }
         } else {
             BurnNotesApp.main()
         }
@@ -91,7 +94,6 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     private var windows: [String: NotePanel] = [:]
     private var dropping: Set<String> = []
     private var watchers: [AnyCancellable] = []
-    private var archive: NSWindow?
     private var settingsWindow: NSWindow?
 
     @Published var onTop = UserDefaults.standard.bool(forKey: "onTop") {
@@ -139,6 +141,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
             store.create(title: "This is a burn note. Type anything. When it’s done, hover and hit the flame.")
             UserDefaults.standard.set(true, forKey: "welcomed")
         }
+        HotKeys.register()
         watchers.append(store.$notes.sink { [weak self] notes in self?.sync(notes) })
         watchers.append(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.endPeek() } })
@@ -306,20 +309,16 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
 
     // MARK: windows
 
-    /// The gallery of burned notes, so nothing is gone for good until you say so.
-    func showBurned() {
-        if archive == nil {
-            archive = Self.window("Burned notes", size: CGSize(width: 860, height: 620),
-                                  content: BurnedView().environmentObject(store).environmentObject(settings))
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        archive?.makeKeyAndOrderFront(nil)
-    }
+    let settingsUI = SettingsUI()
 
-    func showSettings() {
+    /// The gallery of burned notes lives in Settings, so nothing is gone for good until you say so.
+    func showBurned() { showSettings(.burned) }
+
+    func showSettings(_ tab: SettingsUI.Tab = .general) {
+        settingsUI.tab = tab
         if settingsWindow == nil {
-            settingsWindow = Self.window("Burn notes settings", size: CGSize(width: 820, height: 660),
-                                         content: SettingsView().environmentObject(store).environmentObject(settings)
+            settingsWindow = Self.window("Burn notes", size: CGSize(width: 900, height: 680),
+                                         content: SettingsView(ui: settingsUI).environmentObject(store).environmentObject(settings)
                                             .environmentObject(self))
         }
         NSApp.activate(ignoringOtherApps: true)

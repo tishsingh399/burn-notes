@@ -1,6 +1,15 @@
+<p align="center"><img src="assets/banner.jpg" alt="Burn notes: sticky notes for your desktop that burn away when you're done" width="100%"></p>
+
 # Burn notes
 
-Sticky notes that live on your Mac desktop. Each task is a note. Mark it done and it burns away.
+**Write it. Do it. Watch it burn.**
+
+Sticky notes that live on your Mac desktop. Each task is a note. When it's done, it goes up in flames, with sparks, smoke and a glowing edge, and lands in a gallery in case you want it back.
+
+- **On your wallpaper, not in a window.** Notes sit over the desktop and under your apps. Press ⌃⌥S to bring them all forward.
+- **In your notch.** A small ember and your note count sit beside the camera. Hover to open a tray of mini notes, or type one and watch it drop onto the desktop.
+- **Yours to style.** Eight papers, washi tape in six colours, stickers, a pen to doodle with, any size, see-through if you like.
+- **Nothing is really lost.** Burned notes keep in a gallery until you delete them for good.
 
 ## Mac app
 
@@ -15,11 +24,13 @@ Needs only the Xcode Command Line Tools (`xcode-select --install`), not full Xco
 open "build/Burn Notes.app"
 ```
 
-`build.sh` compiles `Sources/`, packages `build/Burn Notes.app`, signs it for this Mac, and runs a self-test. To keep it, drag the app into `/Applications`, then add it under System Settings › General › Login Items so your notes come back after a restart.
+`build.sh` compiles `Sources/`, packages `build/Burn Notes.app`, signs it for this Mac, and runs a self-test. To keep it, drag the app into `/Applications`, then turn on **Open at login** in Settings › General so your notes come back after a restart.
 
 ### Use it
 
-- The flame in the menu bar: **New note** (⌘N), **Keep notes above other windows**, Quit.
+- The flame in the menu bar: **Show notes**, **New note**, **Burned notes**, **Settings…**, **Arrange notes**, Quit.
+- Shortcuts that work from any app: **⌃⌥N** new note, **⌃⌥S** show notes, **⌃⌥B** burned notes.
+- **Settings** has three tabs: **Burned** (the gallery, with search and *Bring it back*), **General** (default look, layouts, shortcuts, playful mode, the notch island, open at login) and **About**.
 - Click a note to type. Drag it anywhere; it remembers where you left it.
 - Hover a note for its controls: **Done** burns it, the calendar sets a due time, the bell picks a reminder.
 - Reminders are scheduled with macOS, so they fire even when the app is closed.
@@ -54,3 +65,11 @@ The notch island borrows ideas from [PixelPerch](https://github.com/Rover1218/Pi
 ## Web version
 
 `index.html` is the original single-file version. Double-click it to open it in a browser. Its reminders only fire while the tab is open.
+
+## Artwork
+
+The app icon, logo and banner are drawn in code from the app's own views (`Sources/Brand.swift`, `Sources/Art.swift`). To redraw them:
+
+```bash
+./make-art.sh
+```

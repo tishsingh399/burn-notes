@@ -6,6 +6,8 @@ APP="build/Burn Notes.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp Info.plist "$APP/Contents/Info.plist"
+mkdir -p "$APP/Contents/Resources"
+[ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 swiftc -O -swift-version 5 -parse-as-library \
   -target "$(uname -m)-apple-macos14.0" \
   Sources/*.swift -o "$APP/Contents/MacOS/BurnNotes"

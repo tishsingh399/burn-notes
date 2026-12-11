@@ -66,10 +66,9 @@ struct BurnedView: View {
                 }
             }
             .padding(.horizontal, 36)
-            .padding(.top, 52)
+            .padding(.top, 28)
             .padding(.bottom, 40)
         }
-        .background(Color(hex: 0xefe7d9).ignoresSafeArea())
         .foregroundStyle(Palette.ink)
         .confirmationDialog("Delete this note forever?",
                             isPresented: Binding(get: { ui.pendingDelete != nil }, set: { if !$0 { ui.pendingDelete = nil } }),
@@ -138,6 +137,22 @@ struct BurnedCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                if Date.now.timeIntervalSince(item.burnedAt) < 86_400 {
+                    Text("Fresh")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.accent)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color(hex: 0xf0a03a).opacity(0.22), in: Capsule())
+                        .accessibilityLabel("Burned in the last day")
+                }
+                Spacer(minLength: 0)
+                Label(item.burnedAt.formatted(date: .omitted, time: .shortened), systemImage: "flame.fill")
+                    .font(.system(size: 12))
+                    .labelStyle(TightLabel())
+                    .foregroundStyle(Palette.inkSoft)
+            }
+            .padding(.trailing, 8)
             Text(item.note.title)
                 .font(.system(size: 15, weight: .semibold))
                 .lineSpacing(2)
@@ -147,14 +162,16 @@ struct BurnedCard: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 2) {
-                Label(item.burnedAt.formatted(date: .omitted, time: .shortened), systemImage: "flame.fill")
-                    .font(.system(size: 12))
+                Button(action: onRestore) { Label("Bring it back", systemImage: "arrow.uturn.backward") }
+                    .buttonStyle(.plain)
                     .labelStyle(TightLabel())
-                    .foregroundStyle(Palette.inkSoft)
-                Spacer()
-                Button(action: onRestore) { Image(systemName: "arrow.uturn.backward") }
-                    .buttonStyle(IconButton())
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .padding(.horizontal, 8)
+                    .frame(height: 26)
+                    .background(Palette.ink.opacity(hover.on ? 0.1 : 0.06), in: Capsule())
                     .help("Put back on the desktop")
+                Spacer()
                     .accessibilityLabel("Put back on the desktop: \(item.note.title)")
                 Button(action: onDelete) { Image(systemName: "trash") }
                     .buttonStyle(IconButton())
