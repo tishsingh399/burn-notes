@@ -120,7 +120,7 @@ final class NotchController {
             }
         } else if islandRect(.closed).insetBy(dx: -4, dy: -4).contains(mouse) {
             hoverSince = hoverSince ?? now
-            if now.timeIntervalSince(hoverSince!) > 0.18 { open() }
+            if now.timeIntervalSince(hoverSince!) > 0.6 { open() } // long enough that passing the cursor by does not open it
         } else {
             hoverSince = nil
         }
@@ -344,26 +344,19 @@ struct NotchView: View {
     }
 }
 
-/// The ember beside the notch. Flickers while notes are waiting; breathes when one is overdue.
+/// The ember beside the notch. Holds still; glows brighter when a note is overdue.
 struct Ember: View {
     let hot: Bool
     let lit: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: hot ? 1.0 / 30 : 1.0 / 15, paused: reduceMotion || !lit)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let flicker = reduceMotion ? 1 : 1 + 0.09 * sin(t * 13) + 0.05 * sin(t * 7.3)
-            let glow = hot ? 0.55 + 0.45 * (0.5 + 0.5 * sin(t * 3)) : 0.35
-            Image(systemName: "flame.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(LinearGradient(colors: [Color(hex: 0xfbe08a), Color(hex: 0xf0a03a), Color(hex: 0xc2561a)],
-                                                startPoint: .top, endPoint: .bottom))
-                .scaleEffect(x: 1, y: lit ? flicker : 1, anchor: .bottom)
-                .shadow(color: Color(hex: 0xf0a03a).opacity(lit ? glow : 0), radius: hot ? 8 : 4)
-                .opacity(lit ? 1 : 0.35)
-        }
-        .accessibilityLabel(hot ? "A note is overdue" : (lit ? "Notes waiting" : "No notes"))
+        Image(systemName: "flame.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(LinearGradient(colors: [Color(hex: 0xfbe08a), Color(hex: 0xf0a03a), Color(hex: 0xc2561a)],
+                                            startPoint: .top, endPoint: .bottom))
+            .shadow(color: Color(hex: 0xf0a03a).opacity(lit ? (hot ? 0.9 : 0.35) : 0), radius: hot ? 8 : 4)
+            .opacity(lit ? 1 : 0.35)
+            .accessibilityLabel(hot ? "A note is overdue" : (lit ? "Notes waiting" : "No notes"))
     }
 }
 
