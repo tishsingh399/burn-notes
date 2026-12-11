@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burn notes</title>
+<style>
+  @property --burn { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+  :root {
+    --page: #efe7d9;        /* warm linen */
+    --paper: #f8e9b4;       /* sticky yellow */
+    --paper-2: #f3dfa0;
+    --ink: #2a2118;         /* 13.2:1 on paper */
+    --ink-soft: #5a4c3d;    /* 6.4:1 on paper */
+    --ink-line: #b9a98c;
+    --accent: #a3471c;      /* 3.6:1 on paper, used for ring and overdue */
+    --shadow: 0 1px 2px rgba(60, 40, 10, .18), 0 8px 18px -10px rgba(60, 40, 10, .35);
+    --char: #2a1a10;
+    --ember: #c2561a;
+    --flame: #f0a03a;
+    --flame-tip: #fbe08a;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--page);
+    min-height: 100vh;
+    padding: 48px 32px 96px;
+  }
+
+  main { max-width: 1040px; margin: 0 auto; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: .01em; margin: 0; }
+  .count { color: var(--ink-soft); font-size: 14px; }
+
+  /* add / edit form */
+  form {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: 12px;
+    align-items: end;
+    padding: 20px;
+    background: #fff9ec;
+    border: 1px solid #e0d3b8;
+    border-radius: 6px;
+    margin-bottom: 40px;
+  }
+  label { display: grid; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+  input, select, button { font: inherit; color: var(--ink); }
+  input, select {
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #7d6e56;
+    border-radius: 4px;
+    background: #fff;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button {
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    background: var(--ink);
+    color: #fff9ec;
+    cursor: pointer;
+  }
+  button.quiet { background: transparent; color: var(--ink); border-color: #7d6e56; }
+  button.quiet:hover { border-color: var(--ink); }
+  .form-note { grid-column: 1 / -1; font-size: 13px; color: var(--ink-soft); margin: 0; }
+  .form-note:empty { display: none; }
+  select:disabled { color: var(--ink-soft); background: #f3ede1; }
+
+  /* board */
+  .board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 28px;
+    list-style: none;
+    padding: 0; margin: 0;
+  }
+  .empty { color: var(--ink-soft); grid-column: 1 / -1; text-align: center; padding: 48px 0; }
+
+  .note {
+    position: relative;
+    transform: rotate(var(--tilt, 0deg));
+    transition: transform .2s ease;
+  }
+  .note:hover, .note:focus-within { transform: rotate(0deg) translateY(-2px); z-index: 1; }
+  .paper {
+    position: relative;
+    min-height: 180px;
+    padding: 20px 18px 16px;
+    background: linear-gradient(var(--paper), var(--paper)); /* flat; gradient only so mask works in Safari */
+    box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .note h2 { font-size: 17px; font-weight: 600; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+  .note .meta { font-size: 13px; color: var(--ink-soft); margin: 0; }
+  .note .meta.overdue { color: var(--accent); font-weight: 600; }
+  .note .meta.overdue::before { content: "Overdue · "; }
+  .note .actions { margin-top: auto; display: flex; gap: 8px; padding-top: 8px; }
+  .note .actions button { height: 32px; padding: 0 12px; font-size: 14px; }
+  .note .actions .done { background: var(--ink); }
+
+  /* burn: --burn is a radius growing from the bottom-left corner of the paper.
+     The paper is masked away behind that radius and paints a char + ember ring at it;
+     the flame and smoke sit on the note shell, so they ride the burning edge instead of being masked. */
+  .note.burning { pointer-events: none; animation: burn 2s cubic-bezier(.45, 0, .85, 1) forwards; }
+  .note.burning .paper {
+    animation: curl 2s ease-in forwards;
+    -webkit-mask: radial-gradient(circle at 18% 104%, transparent var(--burn), #000 calc(var(--burn) + 1px));
+            mask: radial-gradient(circle at 18% 104%, transparent var(--burn), #000 calc(var(--burn) + 1px));
+  }
+  .note.burning .paper::before {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle at 18% 104%,
+      transparent var(--burn),
+      var(--char) calc(var(--burn) + 3px),
+      var(--char) calc(var(--burn) + 12px),
+      var(--ember) calc(var(--burn) + 18px),
+      rgba(240,160,58,.6) calc(var(--burn) + 28px),
+      transparent calc(var(--burn) + 44px));
+  }
+  .flame, .smoke { position: absolute; pointer-events: none; }
+  .flame {
+    width: 90px; height: 110px;
+    left: calc(18% + var(--burn) * .62 - 45px);
+    bottom: calc(-4% + var(--burn) * .62 - 20px);
+    background:
+      radial-gradient(ellipse 34% 60% at 38% 100%, var(--flame-tip), var(--flame) 50%, transparent 82%),
+      radial-gradient(ellipse 50% 80% at 60% 100%, var(--flame) 20%, var(--ember) 55%, transparent 84%),
+      radial-gradient(ellipse 26% 50% at 20% 100%, var(--flame-tip), var(--flame) 60%, transparent 82%);
+    filter: blur(2px);
+    transform-origin: 50% 100%;
+    animation: flicker .16s steps(2, end) infinite, flameLife 2s linear forwards;
+  }
+  @keyframes burn { 0% { --burn: 0px; opacity: 1; } 88% { opacity: 1; } 100% { --burn: 520px; opacity: 0; } }
+  @keyframes curl {
+    0%   { transform: none; }
+    60%  { transform: rotate(-4deg) translateY(4px) skewX(2deg); }
+    100% { transform: rotate(-10deg) translate(16px, 20px) scale(.9); }
+  }
+  @keyframes flicker {
+    0%   { transform: scaleY(1) translateX(0); }
+    100% { transform: scaleY(1.2) translateX(4px) rotate(2deg); }
+  }
+  @keyframes flameLife { 0% { opacity: 0; } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+  .smoke {
+    left: calc(18% + var(--burn) * .62 - 23px);
+    bottom: calc(-4% + var(--burn) * .62);
+    width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(90, 80, 70, .4);
+    filter: blur(8px);
+    opacity: 0;
+    animation: puff 1.5s ease-out forwards;
+  }
+  @keyframes puff {
+    0%   { transform: translate(0, 0) scale(.4); opacity: 0; }
+    20%  { opacity: .9; }
+    100% { transform: translate(var(--dx, 0px), -150px) scale(2.4); opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .note { transition: none; }
+    .note.burning { animation: fade .5s ease forwards; }
+    .note.burning .paper { animation: none; mask: none; -webkit-mask: none; }
+    .note.burning .paper::before, .flame, .smoke { display: none; }
+    @keyframes fade { to { opacity: 0; } }
+  }
+
+  @media (max-width: 720px) {
+    body { padding: 24px 16px 64px; }
+    form { grid-template-columns: 1fr 1fr; }
+    form label:first-child { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Burn notes</h1>
+    <p class="count" id="count" aria-live="polite"></p>
+  </header>
+
+  <form id="form" autocomplete="off">
+    <label>Note
+      <input id="title" name="title" required maxlength="200" placeholder="What needs doing" autofocus>
+    </label>
+    <label>Due
+      <input id="due" name="due" type="datetime-local">
+    </label>
+    <label>Remind me
+      <select id="remind" name="remind" disabled>
+        <option value="">No reminder</option>
+        <option value="0">At due time</option>
+        <option value="15">15 min before</option>
+        <option value="60">1 hour before</option>
+        <option value="1440">1 day before</option>
+      </select>
+    </label>
+    <button id="submit" type="submit">Add note</button>
+    <p class="form-note" id="formNote"></p>
+  </form>
+
+  <ul class="board" id="board" aria-label="Notes"></ul>
+</main>
+
+<script>
+(() => {
+  const KEY = 'burn-notes.v1';
+  const $ = id => document.getElementById(id);
+  const form = $('form'), title = $('title'), due = $('due'), remind = $('remind'),
+        submit = $('submit'), board = $('board'), count = $('count'), formNote = $('formNote');
+
+  let notes = load();
+  let editingId = null;
+
+  function load() {
+    try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; }
+    catch { return []; }
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(notes)); }
+
+  // ---- form -------------------------------------------------------------
+  due.addEventListener('input', () => {
+    remind.disabled = !due.value;
+    if (!due.value) remind.value = '';
+  });
+
+  remind.addEventListener('change', () => { if (remind.value !== '') askPermission(); });
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const text = title.value.trim();
+    if (!text) return;
+    const dueAt = due.value ? new Date(due.value).getTime() : null;
+    const remindAt = dueAt !== null && remind.value !== '' ? dueAt - Number(remind.value) * 60000 : null;
+
+    if (editingId) {
+      const n = notes.find(n => n.id === editingId);
+      Object.assign(n, { title: text, dueAt, remindAt, notified: n.remindAt === remindAt ? n.notified : false });
+    } else {
+      notes.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: text, dueAt, remindAt, notified: false,
+                      tilt: (Math.random() * 3 - 1.5).toFixed(2) });
+    }
+    save(); resetForm(); render();
+  });
+
+  form.addEventListener('keydown', e => { if (e.key === 'Escape' && editingId) resetForm(); });
+
+  function resetForm() {
+    editingId = null;
+    form.reset();
+    remind.disabled = true;
+    submit.textContent = 'Add note';
+    formNote.textContent = '';
+    title.focus();
+  }
+
+  function startEdit(n) {
+    editingId = n.id;
+    title.value = n.title;
+    due.value = n.dueAt ? toLocalInput(n.dueAt) : '';
+    remind.disabled = !n.dueAt;
+    remind.value = n.remindAt !== null && n.dueAt ? String((n.dueAt - n.remindAt) / 60000) : '';
+    submit.textContent = 'Save';
+    formNote.textContent = 'Editing. Press Escape to cancel.';
+    title.focus(); title.select();
+  }
+
+  function toLocalInput(ms) {
+    const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000);
+    return d.toISOString().slice(0, 16);
+  }
+
+  // ---- board ------------------------------------------------------------
+  const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+  function render() {
+    board.innerHTML = '';
+    count.textContent = notes.length ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}` : '';
+    if (!notes.length) {
+      board.innerHTML = '<li class="empty">Nothing on the board.</li>';
+      return;
+    }
+    const now = Date.now();
+    for (const n of notes) {
+      const li = document.createElement('li');
+      li.className = 'note';
+      li.style.setProperty('--tilt', (n.tilt || 0) + 'deg');
+      li.dataset.id = n.id;
+      const paper = document.createElement('div'); paper.className = 'paper'; li.append(paper);
+
+      const h = document.createElement('h2'); h.textContent = n.title; paper.append(h);
+
+      if (n.dueAt) {
+        const m = document.createElement('p');
+        m.className = 'meta' + (n.dueAt < now ? ' overdue' : '');
+        m.textContent = fmt.format(n.dueAt) + (n.remindAt !== null ? ' · reminder set' : '');
+        paper.append(m);
+      }
+
+      const actions = document.createElement('div'); actions.className = 'actions';
+      const doneBtn = btn('Done', 'done', () => burn(li, n.id));
+      doneBtn.setAttribute('aria-label', `Mark done: ${n.title}`);
+      const editBtn = btn('Edit', 'quiet', () => startEdit(n));
+      editBtn.setAttribute('aria-label', `Edit: ${n.title}`);
+      actions.append(doneBtn, editBtn);
+      paper.append(actions);
+      board.append(li);
+    }
+  }
+
+  function btn(text, cls, fn) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = text; b.className = cls; b.addEventListener('click', fn);
+    return b;
+  }
+
+  function burn(li, id) {
+    if (li.classList.contains('burning')) return;
+    if (editingId === id) resetForm();
+    notes = notes.filter(n => n.id !== id);
+    save();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    li.classList.add('burning');
+    if (!reduced) {
+      const f = document.createElement('span'); f.className = 'flame'; li.append(f);
+      for (let i = 0; i < 3; i++) {
+        const s = document.createElement('span');
+        s.className = 'smoke';
+        s.style.setProperty('--dx', (i - 1) * 30 + 'px');
+        s.style.animationDelay = (0.5 + i * 0.35) + 's';
+        li.append(s);
+      }
+    }
+    li.addEventListener('animationend', e => {
+      if (e.target !== li) return;
+      render();
+      title.focus();
+    }, { once: true });
+  }
+
+  // ---- reminders --------------------------------------------------------
+  function askPermission() {
+    if (!('Notification' in window)) { formNote.textContent = 'This browser cannot show notifications.'; return; }
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().then(p => {
+        if (p !== 'granted') formNote.textContent = 'Notifications are blocked, so reminders will not show.';
+      });
+    } else if (Notification.permission === 'denied') {
+      formNote.textContent = 'Notifications are blocked for this page. Allow them in the browser settings for reminders to show.';
+    }
+  }
+
+  function checkReminders() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const now = Date.now();
+    let changed = false;
+    for (const n of notes) {
+      if (n.remindAt !== null && !n.notified && n.remindAt <= now) {
+        new Notification(n.title, { body: n.dueAt ? 'Due ' + fmt.format(n.dueAt) : '', tag: n.id });
+        n.notified = true; changed = true;
+      }
+    }
+    if (changed) save();
+  }
+
+  // shortcut: reminders only fire while this tab is open, upgrade to a menu-bar app for background alerts
+  setInterval(checkReminders, 20000);
+  checkReminders();
+  setInterval(render, 60000); // keep "overdue" fresh
+
+  render();
+})();
+</script>
+</body>
+</html>
