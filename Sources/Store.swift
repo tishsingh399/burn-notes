@@ -98,7 +98,7 @@ final class Store: ObservableObject {
     @discardableResult
     func create(title: String = "", x: Double? = nil, y: Double? = nil, id: String? = nil, from: String? = nil) -> Note {
         // A caller-chosen id (so Claude can refer to the note it made) must be short, plain and unused.
-        let usable = id.flatMap { $0.count <= 64 && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" } && note($0) == nil ? $0 : nil }
+        let usable = id.flatMap { $0.count <= 64 && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" } && self.note($0) == nil ? $0 : nil }
         var note = Note(id: usable ?? UUID().uuidString, title: String(title.prefix(500)), x: x, y: y)
         note.from = from
         notes.append(note)
