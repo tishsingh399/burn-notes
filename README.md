@@ -7,7 +7,7 @@
 Sticky notes that live on your Mac desktop. Each task is a note. When it's done, it goes up in flames, with sparks, smoke and a glowing edge, and lands in a gallery in case you want it back.
 
 - **Always in view.** Notes stay above your app windows. Turn off **Above windows** in Settings › General to tuck them onto the wallpaper instead, and press ⌃⌥S to bring them forward.
-- **In your notch.** A small ember and your note count sit beside the camera. Hover to open a tray of mini notes, or type one and watch it drop onto the desktop.
+- **In your notch.** A small ember and your note count sit beside the camera. Hover to open a tray of mini notes, type one and watch it drop onto the desktop, or pull a fresh sticky off the pad and put it wherever you let go.
 - **Yours to style.** Eight papers, washi tape in six colours, stickers, a pen to doodle with, any size, see-through if you like.
 - **A little alive.** Whip your cursor past a note and it flutters on its tape, then settles.
 - **Nothing is really lost.** Burned notes keep in a gallery until you delete them for good.

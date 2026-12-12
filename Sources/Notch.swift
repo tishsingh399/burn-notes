@@ -11,6 +11,8 @@ final class NotchModel: ObservableObject {
 
     @Published var mode: Mode = .closed
     @Published var draft = ""
+    @Published var pluck: CGPoint?        // where a note being pulled off the pad is, in the island's frame
+    @Published var plucking = false
     @Published var burning: [String: Date] = [:]
     @Published var notchWidth: CGFloat = 185
     @Published var notchHeight: CGFloat = 32
@@ -41,7 +43,7 @@ final class NotchController {
     private var centerX: CGFloat = 0
     private var screenTop: CGFloat = 0
 
-    init(store: Store, onNew: @escaping (String) -> Void, onGallery: @escaping () -> Void) {
+    init(store: Store, onNew: @escaping (String) -> Void, onPluck: @escaping (CGPoint) -> Void, onGallery: @escaping () -> Void) {
         panel = NotePanel(contentRect: NSRect(origin: .zero, size: NotchModel.frameSize),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -57,6 +59,14 @@ final class NotchController {
             model: model,
             onBurn: { [weak self] id in self?.burn(id, store: store) },
             onNew: onNew,
+            onPluck: { [weak self] point in
+                guard let self else { return }
+                self.close()
+                // Clicked, or let go over the island: land just under the notch instead.
+                let below = self.screenTop - self.model.notchHeight - 40
+                let p = point ?? CGPoint(x: self.centerX, y: below)
+                onPluck(CGPoint(x: p.x, y: min(p.y, below)))
+            },
             onGallery: { [weak self] in self?.close(); onGallery() }
         ).environmentObject(store))
         host.sizingOptions = []
@@ -111,7 +121,7 @@ final class NotchController {
         let mouse = NSEvent.mouseLocation
         let now = Date()
         if model.mode == .open {
-            let busy = !model.burning.isEmpty || (panel.isKeyWindow && !model.draft.isEmpty)
+            let busy = !model.burning.isEmpty || model.plucking || (panel.isKeyWindow && !model.draft.isEmpty)
             if busy || islandRect(.open).insetBy(dx: -24, dy: -24).contains(mouse) {
                 awaySince = nil
             } else {
@@ -212,6 +222,7 @@ struct NotchView: View {
     @ObservedObject var model: NotchModel
     let onBurn: (String) -> Void
     let onNew: (String) -> Void
+    let onPluck: (CGPoint?) -> Void
     let onGallery: () -> Void
 
     @EnvironmentObject private var store: Store
@@ -230,7 +241,48 @@ struct NotchView: View {
                 .clipShape(NotchShape(width: size.width, height: size.height, radius: radius))
         }
         .frame(width: NotchModel.frameSize.width, height: NotchModel.frameSize.height, alignment: .top)
+        .overlay(alignment: .topLeading) {
+            if let p = model.pluck {
+                RoundedRectangle(cornerRadius: 3).fill(Color(hex: 0xfbf0c6))
+                    .frame(width: 56, height: 56)
+                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                    .rotationEffect(.degrees(-4))
+                    .position(p)
+                    .allowsHitTesting(false)
+            }
+        }
+        .coordinateSpace(name: "notchFrame")
         .preferredColorScheme(.dark)
+    }
+
+    /// A pad of stickies. Drag one off to place it, or click for one under the notch.
+    private var pad: some View {
+        ZStack {
+            ForEach(0..<3) { i in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(hex: i == 2 ? 0xfbf0c6 : 0xf6e3a3))
+                    .frame(width: 26, height: 26)
+                    .offset(x: CGFloat(2 - i) * 2, y: CGFloat(2 - i) * 2)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .contentShape(Rectangle())
+        .help("Drag a note off the pad, or click for a new one")
+        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("notchFrame"))
+            .onChanged { v in
+                model.plucking = true
+                model.pluck = hypot(v.translation.width, v.translation.height) > 6 ? v.location : nil
+            }
+            .onEnded { v in
+                let moved = hypot(v.translation.width, v.translation.height) > 6
+                model.pluck = nil
+                model.plucking = false
+                onPluck(moved ? NSEvent.mouseLocation : nil)
+            })
+        .accessibilityElement()
+        .accessibilityLabel("New sticky note")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onPluck(nil) }
     }
 
     @ViewBuilder private var content: some View {
@@ -316,6 +368,8 @@ struct NotchView: View {
             }
 
             HStack(spacing: 8) {
+            pad
+            HStack(spacing: 8) {
                 Image(systemName: "plus").foregroundStyle(.white.opacity(0.5))
                 TextField("New note, then Return", text: $model.draft)
                     .textFieldStyle(.plain)
@@ -331,6 +385,7 @@ struct NotchView: View {
             // Inner 12 = outer 24 - 12 inset.
             .background(Color.white.opacity(fieldFocused ? 0.14 : 0.08),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 12)

@@ -178,6 +178,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         if show && notch == nil {
             notch = NotchController(store: store,
                                     onNew: { [weak self] text in self?.newNote(title: text, fromNotch: true) },
+                                    onPluck: { [weak self] point in self?.pluckNote(at: point) },
                                     onGallery: { [weak self] in self?.showBurned() })
         }
         notch?.setVisible(show)
@@ -251,6 +252,15 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     private var dropNext = false
+
+    /// A note pulled off the notch pad: its top edge lands under the cursor, ready to type.
+    func pluckNote(at p: CGPoint) {
+        let size = (SizePreset(rawValue: settings.sizePreset) ?? .medium).size
+        let note = store.create(title: "", x: p.x - size.width / 2 - Self.margin.leading,
+                                y: p.y - size.height - Self.margin.bottom)
+        NSApp.activate(ignoringOtherApps: true)
+        windows[note.id]?.makeKeyAndOrderFront(nil)
+    }
 
     private func sync(_ notes: [Note]) {
         let ids = Set(notes.map(\.id))
