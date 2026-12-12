@@ -289,6 +289,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false // panels hide when another app is clicked unless told not to
         panel.level = level
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
 
