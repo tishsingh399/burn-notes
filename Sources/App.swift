@@ -108,7 +108,7 @@ final class Desk: NSObject, ObservableObject, NSWindowDelegate {
     private var watchers: [AnyCancellable] = []
     private var settingsWindow: NSWindow?
 
-    @Published var onTop = UserDefaults.standard.bool(forKey: "onTop") {
+    @Published var onTop = UserDefaults.standard.object(forKey: "onTop") as? Bool ?? true { // on top unless turned off
         didSet {
             UserDefaults.standard.set(onTop, forKey: "onTop")
             windows.values.forEach { $0.level = level }

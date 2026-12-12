@@ -6,7 +6,7 @@
 
 Sticky notes that live on your Mac desktop. Each task is a note. When it's done, it goes up in flames, with sparks, smoke and a glowing edge, and lands in a gallery in case you want it back.
 
-- **On your wallpaper, not in a window.** Notes sit over the desktop and under your apps. Press ⌃⌥S to bring them all forward.
+- **Always in view.** Notes stay above your app windows. Turn off **Above windows** in Settings › General to tuck them onto the wallpaper instead, and press ⌃⌥S to bring them forward.
 - **In your notch.** A small ember and your note count sit beside the camera. Hover to open a tray of mini notes, or type one and watch it drop onto the desktop.
 - **Yours to style.** Eight papers, washi tape in six colours, stickers, a pen to doodle with, any size, see-through if you like.
 - **A little alive.** Whip your cursor past a note and it flutters on its tape, then settles.
@@ -14,7 +14,7 @@ Sticky notes that live on your Mac desktop. Each task is a note. When it's done,
 
 ## Mac app
 
-A native SwiftUI menu bar app. Every note is its own little window on the desktop, sitting under your app windows like a real sticky on the wallpaper.
+A native SwiftUI menu bar app. Every note is its own little window, kept above your other windows so it stays in view.
 
 ### Build and run
 
